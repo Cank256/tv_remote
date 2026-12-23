@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/app_settings.dart';
 import '../models.dart';
-import '../services/samsung_remote.dart';
+import '../services/tv_remote.dart';
 import '../widgets/app_logos.dart';
 import '../widgets/remote_controls.dart';
 
@@ -27,7 +27,7 @@ Color appColor(TvApp app) {
 
 /// Grid of TV apps; tap to open one on the TV.
 class AppsTab extends StatefulWidget {
-  final SamsungRemote remote;
+  final TvRemote remote;
 
   const AppsTab({super.key, required this.remote});
 

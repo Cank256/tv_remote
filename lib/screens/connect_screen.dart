@@ -1,8 +1,11 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
 import '../services/app_settings.dart';
-import '../services/samsung_remote.dart';
+import '../services/tv_remote.dart';
 import '../services/storage.dart';
 import '../services/tv_scanner.dart';
 import '../widgets/remote_controls.dart';
@@ -12,12 +15,12 @@ import '../widgets/remote_controls.dart';
 /// (scans the Wi-Fi and lists the TVs found) and Reset TV connections.
 /// Closes itself once connected.
 class ConnectionSheet extends StatefulWidget {
-  final SamsungRemote remote;
+  final TvRemote remote;
 
   const ConnectionSheet({super.key, required this.remote});
 
   /// Opens the sheet; completes when it closes.
-  static Future<void> show(BuildContext context, SamsungRemote remote) {
+  static Future<void> show(BuildContext context, TvRemote remote) {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -44,8 +47,10 @@ class _ConnectionSheetState extends State<ConnectionSheet> {
   bool _scanned = false; // a scan has run (show the list section)
   double _progress = 0;
   bool _closing = false;
+  bool _hasVidaaCert = false;
+  final _code = TextEditingController();
 
-  SamsungRemote get remote => widget.remote;
+  TvRemote get remote => widget.remote;
 
   bool get _busy => const {
         RemoteStatus.connecting,
@@ -65,8 +70,12 @@ class _ConnectionSheetState extends State<ConnectionSheet> {
 
   Future<void> _init() async {
     final saved = await Storage.load();
+    final cert = await Storage.loadVidaaCertificate();
     if (!mounted) return;
-    setState(() => _saved = saved);
+    setState(() {
+      _saved = saved;
+      _hasVidaaCert = cert != null;
+    });
     // First setup: look for TVs straight away.
     if (saved == null && !_busy) _newConnection();
   }
@@ -83,11 +92,12 @@ class _ConnectionSheetState extends State<ConnectionSheet> {
   void dispose() {
     remote.removeListener(_onRemoteChanged);
     _scanner.cancel();
+    _code.dispose();
     super.dispose();
   }
 
-  /// Scan the Wi-Fi for TVs: the usual addresses first, then the whole
-  /// network if nothing turned up.
+  /// Scan the Wi-Fi for TVs: the usual addresses first (fast), then the rest
+  /// of the network, since a home can have TVs of several brands.
   Future<void> _newConnection() async {
     setState(() {
       _scanning = true;
@@ -95,9 +105,13 @@ class _ConnectionSheetState extends State<ConnectionSheet> {
       _progress = 0;
       _found.clear();
     });
-    for (final quick in [true, false]) {
-      final results = await _scanner.scan(
-        hosts: quick ? TvScanner.commonHosts : null,
+    final rest = [
+      for (var h = 1; h <= 254; h++)
+        if (!TvScanner.commonHosts.contains(h)) h,
+    ];
+    for (final hosts in [TvScanner.commonHosts, rest]) {
+      await _scanner.scan(
+        hosts: hosts,
         onFound: (tv) {
           if (!mounted) return;
           setState(() {
@@ -110,23 +124,79 @@ class _ConnectionSheetState extends State<ConnectionSheet> {
         log: (m) => debugPrint('[scan] $m'),
       );
       if (!mounted) return;
-      if (results.isNotEmpty) break;
     }
     if (mounted) setState(() => _scanning = false);
   }
 
-  void _connectSaved(SavedTv s) {
-    remote.connect(ip: s.ip, name: s.name, token: s.token, port: s.port, mac: s.mac);
-  }
+  void _connectSaved(SavedTv s) => remote.connectSaved(s);
 
   void _connectTv(TvDevice tv) {
     final s = _saved;
-    if (s != null && s.ip == tv.ip) {
+    if (s != null && s.ip == tv.ip && s.brand == tv.brand) {
       _connectSaved(s); // reuse the pairing, no popup on the TV
     } else {
-      remote.connect(ip: tv.ip, name: tv.name, tokenAuth: tv.tokenAuth, mac: tv.mac);
+      remote.connectDevice(tv);
     }
   }
+
+  void _submitCode() {
+    final code = _code.text;
+    if (code.trim().isEmpty) return;
+    FocusScope.of(context).unfocus();
+    remote.submitPairingCode(code);
+    _code.clear();
+  }
+
+  /// Import the client certificate VIDAA TVs ask for: one PEM file holding
+  /// both the certificate and its private key, or the two as separate files.
+  /// It stays on this phone only.
+  Future<void> _importVidaaCertificate() async {
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String m) => messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(m)));
+    final files = await FilePicker.pickFiles(
+        dialogTitle: 'Pick the certificate and key files (.pem, .crt, .key)');
+    if (files.isEmpty) return;
+    final text = StringBuffer();
+    for (final f in files) {
+      try {
+        text.writeln(utf8.decode(await f.readAsBytes(), allowMalformed: true));
+      } catch (_) {
+        say('Could not read ${f.name}.');
+        return;
+      }
+    }
+    final all = text.toString();
+    final cert = RegExp(r'-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----')
+        .allMatches(all)
+        .map((m) => m.group(0))
+        .join('\n');
+    final key = RegExp(r'-----BEGIN ([A-Z ]*)PRIVATE KEY-----[\s\S]+?-----END \1PRIVATE KEY-----')
+        .firstMatch(all)
+        ?.group(0);
+    if (cert.isEmpty || key == null) {
+      say(cert.isEmpty
+          ? 'No certificate found. Pick a PEM file with "BEGIN CERTIFICATE".'
+          : 'No private key found. Pick the key file too (select both files).');
+      return;
+    }
+    await Storage.saveVidaaCertificate(cert, key);
+    if (!mounted) return;
+    setState(() => _hasVidaaCert = true);
+    say('Certificate imported');
+  }
+
+  Future<void> _removeVidaaCertificate() async {
+    await Storage.clearVidaaCertificate();
+    if (mounted) setState(() => _hasVidaaCert = false);
+  }
+
+  bool get _showVidaaCertificate =>
+      remote.needsVidaaCertificate ||
+      _hasVidaaCert ||
+      _saved?.brand == TvBrand.vidaa ||
+      _found.any((t) => t.brand == TvBrand.vidaa);
 
   /// Forget the saved TV and its pairing; the next connection starts fresh.
   Future<void> _reset() async {
@@ -180,6 +250,37 @@ class _ConnectionSheetState extends State<ConnectionSheet> {
               ?.copyWith(fontWeight: FontWeight.w600)),
       const SizedBox(height: 14),
       _statusCard(context),
+
+      if (remote.status == RemoteStatus.waitingForCode) ...[
+        TextField(
+          controller: _code,
+          autofocus: true,
+          textAlign: TextAlign.center,
+          textCapitalization: TextCapitalization.characters,
+          keyboardType: remote.brand == TvBrand.vidaa
+              ? TextInputType.number
+              : TextInputType.visiblePassword,
+          maxLength: remote.brand == TvBrand.vidaa ? 4 : 6,
+          style: const TextStyle(fontSize: 26, letterSpacing: 8, fontWeight: FontWeight.w600),
+          decoration: InputDecoration(
+            hintText: remote.brand == TvBrand.vidaa ? '0000' : 'A1B2C3',
+            counterText: '',
+            filled: true,
+            fillColor: RemoteColors.fill,
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+          ),
+          onSubmitted: (_) => _submitCode(),
+        ),
+        const SizedBox(height: 10),
+        _wideButton(
+          icon: Icons.check_rounded,
+          label: 'Pair',
+          primary: true,
+          onPressed: _submitCode,
+        ),
+        const SizedBox(height: 10),
+      ],
 
       if (connected)
         _wideButton(
@@ -239,7 +340,7 @@ class _ConnectionSheetState extends State<ConnectionSheet> {
             child: ListTile(
               leading: const Icon(Icons.tv_rounded, size: 30),
               title: Text(tv.name),
-              subtitle: Text('${tv.model} · ${tv.ip}'),
+              subtitle: Text('${tv.brand.label} · ${tv.model} · ${tv.ip}'),
               trailing: remote.isConnected && remote.ip == tv.ip
                   ? const Icon(Icons.check_circle_rounded, color: Colors.greenAccent)
                   : const Icon(Icons.chevron_right_rounded),
@@ -255,6 +356,34 @@ class _ConnectionSheetState extends State<ConnectionSheet> {
               'No TVs found. Make sure the TV is on and on the same Wi-Fi as this '
               'phone, then tap New connection again.',
               style: TextStyle(color: _muted)),
+      ],
+
+      if (_showVidaaCertificate) ...[
+        const SizedBox(height: 22),
+        Text('VIDAA certificate', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 6),
+        Text(
+            _hasVidaaCert
+                ? 'Imported. The app shows it to VIDAA TVs that ask for one. It stays '
+                    'on this phone.'
+                : 'Newer Hisense / VIDAA TVs only accept phones that show a client '
+                    'certificate. The app doesn\'t include one: if you have the '
+                    'certificate and key files, import them here.',
+            style: const TextStyle(color: _muted)),
+        const SizedBox(height: 10),
+        _wideButton(
+          icon: Icons.file_open_rounded,
+          label: _hasVidaaCert ? 'Replace certificate' : 'Import certificate',
+          primary: remote.needsVidaaCertificate && !_hasVidaaCert,
+          onPressed: _busy ? null : _importVidaaCertificate,
+        ),
+        if (_hasVidaaCert)
+          Center(
+            child: TextButton(
+              onPressed: _busy ? null : _removeVidaaCertificate,
+              child: const Text('Remove certificate'),
+            ),
+          ),
       ],
 
       if (_saved != null) ...[
@@ -337,7 +466,8 @@ class _ConnectionSheetState extends State<ConnectionSheet> {
         Expanded(
           child: Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
         ),
-        if (_busy) TextButton(onPressed: remote.disconnect, child: const Text('Cancel')),
+        if (_busy || status == RemoteStatus.waitingForCode)
+          TextButton(onPressed: remote.disconnect, child: const Text('Cancel')),
       ]),
     );
   }

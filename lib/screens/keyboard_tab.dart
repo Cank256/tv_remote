@@ -1,19 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
-import '../services/samsung_remote.dart';
+import '../services/tv_remote.dart';
 import '../widgets/remote_controls.dart';
 
 /// Type on the phone; the text goes into the text box focused on the TV
 /// (e.g. the YouTube or Netflix search box). Shown as a bottom sheet over
 /// the remote, with the phone keyboard open.
 class KeyboardSheet extends StatefulWidget {
-  final SamsungRemote remote;
+  final TvRemote remote;
 
   const KeyboardSheet({super.key, required this.remote});
 
   /// Opens the sheet above the remote.
-  static Future<void> show(BuildContext context, SamsungRemote remote) {
+  static Future<void> show(BuildContext context, TvRemote remote) {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -83,9 +83,12 @@ class _KeyboardSheetState extends State<KeyboardSheet> {
             Text(
               remote.tvWantsText
                   ? 'The TV is ready for text: type and tap Done'
-                  : 'Works in TV text boxes such as the web browser and Samsung search. '
-                      'YouTube and Netflix use their own on-screen keyboard, which '
-                      'phones can\'t type into: for YouTube, use Search YouTube below.',
+                  : remote.supportsYouTubeSearch
+                      ? 'Works in TV text boxes such as the web browser and Samsung search. '
+                          'YouTube and Netflix use their own on-screen keyboard, which '
+                          'phones can\'t type into: for YouTube, use Search YouTube below.'
+                      : 'Works in TV text boxes such as search and the web browser. Some '
+                          'apps use their own on-screen keyboard, which phones can\'t type into.',
               textAlign: TextAlign.center,
               style: TextStyle(
                   color: remote.tvWantsText ? Colors.greenAccent : const Color(0xFF8A919C),
@@ -130,6 +133,7 @@ class _KeyboardSheetState extends State<KeyboardSheet> {
                 ),
               ]),
             ),
+            if (remote.supportsYouTubeSearch) ...[
             const SizedBox(height: 10),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
@@ -138,10 +142,13 @@ class _KeyboardSheetState extends State<KeyboardSheet> {
                 shape: const StadiumBorder(),
                 minimumSize: const Size(0, 46),
               ),
-              onPressed: remote.isConnected ? _searchYouTube : null,
+              onPressed: remote.isConnected && remote.supportsYouTubeSearch
+                  ? _searchYouTube
+                  : null,
               icon: const Icon(Icons.smart_display_rounded, color: Color(0xFFFF3B30)),
               label: const Text('Search YouTube'),
             ),
+            ],
           ]),
         ),
       ),

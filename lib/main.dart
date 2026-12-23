@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'screens/remote_screen.dart';
 import 'services/app_settings.dart';
-import 'services/samsung_remote.dart';
+import 'services/tv_remote.dart';
 import 'widgets/remote_controls.dart';
 
 Future<void> main() async {
@@ -45,7 +45,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  final _remote = SamsungRemote();
+  final _remote = TvRemote();
 
   @override
   void dispose() {

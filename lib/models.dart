@@ -1,10 +1,27 @@
-/// A Samsung TV found on the network, from its http://IP:8001/api/v2/ info.
+/// The TV makes the app can talk to. Each speaks its own protocol.
+enum TvBrand {
+  samsung('Samsung', 'Samsung TV'),
+  lg('LG', 'LG TV'),
+  androidTv('Google TV / Android TV', 'Android TV'),
+  vidaa('VIDAA (Hisense)', 'VIDAA TV');
+
+  final String label;
+  final String defaultName;
+  const TvBrand(this.label, this.defaultName);
+
+  static TvBrand fromName(Object? name) =>
+      TvBrand.values.firstWhere((b) => b.name == name, orElse: () => TvBrand.samsung);
+}
+
+/// A TV found on the network.
 class TvDevice {
   final String ip;
   final String name;
   final String model;
+  final TvBrand brand;
 
-  /// 2018+ TVs report TokenAuthSupport; they pair on the secure port 8002.
+  /// Samsung 2018+ TVs report TokenAuthSupport; they pair on the secure
+  /// port 8002.
   final bool tokenAuth;
 
   /// Network card MAC (e.g. "AA:BB:CC:DD:EE:FF"), used to wake the TV.
@@ -14,7 +31,8 @@ class TvDevice {
     required this.ip,
     required this.name,
     required this.model,
-    required this.tokenAuth,
+    this.brand = TvBrand.samsung,
+    this.tokenAuth = true,
     this.mac = '',
   });
 }
@@ -22,36 +40,60 @@ class TvDevice {
 /// What we remember about the TV we last paired with.
 class SavedTv {
   final String ip;
-  final String token; // '' if the TV connected without issuing one
-  final int port; // 8001 (ws) or 8002 (wss)
+  final TvBrand brand;
+
+  /// The pairing key the TV issued: Samsung token or LG client key. '' if
+  /// none.
+  final String token;
+  final int port; // the port that worked last time (brand-specific)
   final String name;
   final String mac; // '' if unknown; needed for Wake-on-LAN
+
+  /// Other pairing data, by brand: the Android TV client certificate and key,
+  /// the VIDAA client id and access token.
+  final Map<String, String> extra;
 
   const SavedTv({
     required this.ip,
     required this.token,
     required this.port,
     required this.name,
+    this.brand = TvBrand.samsung,
     this.mac = '',
+    this.extra = const {},
   });
 
-  Map<String, dynamic> toJson() =>
-      {'ip': ip, 'token': token, 'port': port, 'name': name, 'mac': mac};
+  Map<String, dynamic> toJson() => {
+        'ip': ip,
+        'brand': brand.name,
+        'token': token,
+        'port': port,
+        'name': name,
+        'mac': mac,
+        'extra': extra,
+      };
 
   static SavedTv? fromJson(Map<String, dynamic> j) {
     final ip = j['ip'];
     if (ip is! String || ip.isEmpty) return null;
+    final brand = TvBrand.fromName(j['brand']); // older saves are Samsung
+    final extra = j['extra'];
     return SavedTv(
       ip: ip,
+      brand: brand,
       token: (j['token'] ?? '').toString(),
-      port: j['port'] is int ? j['port'] as int : 8002,
-      name: (j['name'] ?? 'Samsung TV').toString(),
+      port: j['port'] is int ? j['port'] as int : 0,
+      name: (j['name'] ?? brand.defaultName).toString(),
       mac: (j['mac'] ?? '').toString(),
+      extra: extra is Map
+          ? extra.map((k, v) => MapEntry(k.toString(), v.toString()))
+          : const {},
     );
   }
 }
 
-/// Remote-control key codes understood by Tizen TVs.
+/// The app's key names (Samsung Tizen key codes). Other brands translate
+/// them to their own codes.
 class TvKey {
   static const power = 'KEY_POWER';
   static const up = 'KEY_UP';

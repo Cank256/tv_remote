@@ -6,18 +6,28 @@ extra hardware.
 
 ## Supported TVs
 
-| TV | Status |
-| --- | --- |
-| Samsung Smart TVs (Tizen, 2016 and later) | Supported |
-| Google TV and Android TV | Planned |
-| LG Smart TVs (webOS) | Planned |
-| Hisense and other VIDAA TVs | Planned |
+| TV | Status | Pairing |
+| --- | --- | --- |
+| Samsung Smart TVs (Tizen, 2016 and later) | Supported, tested | Press Allow on the TV |
+| Google TV and Android TV | Built, not yet tested on a TV | Type the 6-character code shown on the TV |
+| LG Smart TVs (webOS) | Built, not yet tested on a TV | Accept the prompt on the TV |
+| Hisense and other VIDAA TVs | Built; newer models need a certificate you import | Type the 4-digit code shown on the TV |
 
-The phone and the TV must be on the same Wi-Fi network.
+The phone and the TV must be on the same Wi-Fi network. New connection finds
+TVs of every brand above and labels each with its brand.
+
+**VIDAA certificate**: newer VIDAA TVs only accept phones that present the
+client certificate Hisense's own app uses. This app doesn't include it. If you
+have the certificate and key files (PEM), open the connection sheet and tap
+Import certificate; they stay on your phone. Older VIDAA TVs connect without
+one.
 
 ## Features
 
-The features below are for Samsung TVs, the brand supported today.
+The features below work on every brand, with these differences: Android TV
+can't list its apps over its remote protocol, so the app shows common apps;
+Search YouTube is Samsung only; Turn on TV needs the TV's network address,
+which the app learns from Samsung and LG TVs.
 
 - **Remote on one screen**: volume and channel pills (hold to repeat), power,
   source, mute, Back and Home, and a ring D-pad with OK. You can switch to a
@@ -41,9 +51,15 @@ The features below are for Samsung TVs, the brand supported today.
 
 ## How it talks to the TV
 
-- **Finding TVs**: reads the phone's Wi-Fi subnet and asks each address for
-  `http://IP:8001/api/v2/`. That endpoint answers with the TV's name, model
-  and MAC address and does not trigger a pairing popup.
+**Finding TVs**: reads the phone's Wi-Fi subnet and checks each address,
+without triggering any pairing popup:
+Samsung answers `http://IP:8001/api/v2/` with its name, model and MAC;
+LG answers an SSDP search for `webos-second-screen` and listens on port 3001
+or 3000; Android TV listens on ports 6466 and 6467 (name from the Cast
+service on 8008); VIDAA listens on port 36669.
+
+### Samsung
+
 - **Pairing**: opens the remote-control WebSocket. TVs that report
   `TokenAuthSupport` (2018+) are tried on `wss://IP:8002` first, then
   `ws://IP:8001`. The TV's self-signed certificate is accepted for the TV's
@@ -55,6 +71,31 @@ The features below are for Samsung TVs, the brand supported today.
 - **Turn on TV**: Wake-on-LAN magic packet to the TV's MAC. Needs
   Settings → General → Network → Expert Settings → Power On with Mobile
   enabled on the TV.
+
+### LG (webOS)
+
+- SSAP over `wss://IP:3001` (or `ws://IP:3000` on older sets). The app
+  registers with LG's signed pairing manifest; accept the prompt on the TV and
+  the client key it returns is saved.
+- Buttons go over the pointer-input socket the TV hands out; apps, text,
+  volume and power off use SSAP requests.
+- Turn on TV needs Settings → General → Devices → TV Management → Turn on via
+  Wi-Fi (Mobile TV On on some models).
+
+### Google TV / Android TV
+
+- The Android TV Remote protocol v2 (the one Google's own remote app uses).
+  The app makes its own certificate, pairs over TLS on port 6467 (you type the
+  code the TV shows), then sends keys, text and app links on port 6466.
+- Apps open with `market://launch?id=...` links.
+
+### Hisense / VIDAA
+
+- MQTT over TLS on port 36669. The client id, username and password follow the
+  community's analysis of the VIDAA app; the first connection shows a 4-digit
+  code on the TV, after which the TV issues an access token.
+- Newer models reject phones without a client certificate: import one in the
+  connection sheet (see above).
 
 ## Run it
 
@@ -73,10 +114,15 @@ lib/
 ├── main.dart                 # app, theme; the remote is the home page
 ├── models.dart               # TvDevice, SavedTv, TvKey codes, TvApp
 ├── services/
-│   ├── samsung_remote.dart   # pairing, ports, reconnect, keys, apps, text
-│   ├── tv_scanner.dart       # subnet detection + /api/v2/ probe
+│   ├── tv_remote.dart        # picks the remote for the TV's brand
+│   ├── brand_remote.dart     # what every brand's remote does; Wake-on-LAN
+│   ├── samsung_remote.dart   # Samsung: WebSocket, token pairing
+│   ├── lg_remote.dart        # LG webOS: SSAP + pointer socket
+│   ├── android_tv_remote.dart# Google/Android TV: remote protocol v2
+│   ├── vidaa_remote.dart     # Hisense VIDAA: MQTT
+│   ├── tv_scanner.dart       # finds TVs of every brand
 │   ├── wake_on_lan.dart      # magic packet
-│   ├── storage.dart          # saved TV in shared_preferences (not encrypted)
+│   ├── storage.dart          # saved TV and VIDAA certificate in shared_preferences (not encrypted)
 │   └── app_settings.dart     # theme, accent, vibration
 ├── screens/
 │   ├── remote_screen.dart    # the remote, number pad and More sheets
@@ -93,7 +139,7 @@ lib/
 
 ## Troubleshooting
 
-- **TV refuses and no popup appears**: on the TV open Settings → General →
+- **Samsung refuses and no popup appears**: on the TV open Settings → General →
   External Device Manager → Device Connection Manager. Set Access
   Notification to Always and remove the phone from Device List. If that does
   not help, unplug the TV for a minute.

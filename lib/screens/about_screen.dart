@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../services/samsung_remote.dart';
+import '../services/tv_remote.dart';
 import '../widgets/remote_controls.dart';
 
 /// What the app is, what it can do, and which TV it is talking to.
 class AboutScreen extends StatelessWidget {
-  final SamsungRemote remote;
+  final TvRemote remote;
 
   const AboutScreen({super.key, required this.remote});
 
@@ -95,7 +95,8 @@ class AboutScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           const Text(
-            'Control your Samsung Smart TV from your phone over Wi-Fi. No extra '
+            'Control your Smart TV (Samsung, LG, Google TV / Android TV or VIDAA) from '
+            'your phone over Wi-Fi. No extra '
             'hardware, no account and no internet needed: the app talks straight '
             'to the TV on your home network.',
             textAlign: TextAlign.center,

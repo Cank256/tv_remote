@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/app_settings.dart';
 import '../models.dart';
-import '../services/samsung_remote.dart';
+import '../services/tv_remote.dart';
 import '../services/storage.dart';
 import '../widgets/app_logos.dart';
 import '../widgets/dpad.dart';
@@ -19,7 +19,7 @@ import 'keyboard_tab.dart';
 /// keys between them, Back/Home, a D-pad or touchpad, media keys and app
 /// shortcuts. Numbers, extra keys, all apps and typing open as sheets.
 class RemoteScreen extends StatefulWidget {
-  final SamsungRemote remote;
+  final TvRemote remote;
 
   const RemoteScreen({super.key, required this.remote});
 
@@ -34,7 +34,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
   bool _connectionOpen = false;
   RemoteStatus _lastStatus = RemoteStatus.idle;
 
-  SamsungRemote get remote => widget.remote;
+  TvRemote get remote => widget.remote;
 
   bool get _busy => const {
         RemoteStatus.connecting,
@@ -57,8 +57,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
     if (!mounted) return;
     if (saved != null) {
       if (remote.status == RemoteStatus.idle) {
-        remote.connect(
-            ip: saved.ip, name: saved.name, token: saved.token, port: saved.port, mac: saved.mac);
+        remote.connectSaved(saved);
       }
     } else {
       _openConnection();
@@ -88,7 +87,9 @@ class _RemoteScreenState extends State<RemoteScreen> {
       if (status == RemoteStatus.connected && !remote.appsFromTv && !remote.loadingApps) {
         remote.requestApps(); // app shortcuts need the TV's app list
       }
-      if (status == RemoteStatus.error || status == RemoteStatus.tvOff) {
+      if (status == RemoteStatus.error ||
+          status == RemoteStatus.tvOff ||
+          status == RemoteStatus.waitingForCode) {
         _openConnection();
       }
     }
