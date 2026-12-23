@@ -1,5 +1,5 @@
 name: tv_remote
-description: "A new Flutter project."
+description: "Open-source remote control for Samsung, LG, Google TV / Android TV and VIDAA Smart TVs."
 publish_to: 'none'
 version: 0.1.0+1
 

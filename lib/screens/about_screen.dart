@@ -132,6 +132,13 @@ class AboutScreen extends StatelessWidget {
               style: TextStyle(color: muted, fontSize: 13, height: 1.4),
             ),
           ]),
+          section('Open source', [
+            const Text(
+              'Free and open source under the MIT License. Source code, bug reports '
+              'and contributions: github.com/Cank256/tv_remote',
+              style: TextStyle(color: muted, fontSize: 13, height: 1.4),
+            ),
+          ]),
         ],
       ),
     );

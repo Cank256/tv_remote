@@ -4,6 +4,10 @@ A remote control for Smart TVs, for Android and iOS, built with Flutter. The
 phone talks straight to the TV over your home Wi-Fi: no account, no cloud, no
 extra hardware.
 
+Free and open source under the [MIT License](LICENSE). Contributions are
+welcome, especially test results from LG, Android TV and VIDAA owners: see
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Supported TVs
 
 | TV | Status | Pairing |
@@ -156,3 +160,32 @@ lib/
 - **Start over**: open the connection sheet and tap Reset TV connections.
 - Material comes from `package:material_ui` (Flutter 3.47+ moved it out of
   `package:flutter/material.dart`).
+
+## Contributing
+
+Bug reports, TV test results and pull requests are welcome. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for how to test on your TV, what to include
+in a report, and how to add a TV brand.
+
+## Credits
+
+The protocols for the other brands come from the work of these open-source
+projects and write-ups:
+
+- LG webOS: [PyWebOSTV](https://github.com/supersaiyanmode/PyWebOSTV)
+- Google TV / Android TV:
+  [androidtvremote2](https://github.com/tronikos/androidtvremote2)
+- Hisense VIDAA:
+  [hisense_vidaa (brad5505)](https://github.com/brad5505/hisense_vidaa),
+  [hisense_vidaa (stevene1919)](https://github.com/stevene1919/hisense_vidaa),
+  [vidaa-remote](https://github.com/Svonja06/vidaa-remote),
+  [ha-vidaa-tv](https://github.com/tombabolewski/ha-vidaa-tv),
+  [pyvidaa](https://github.com/warrenrees/pyvidaa) and
+  [mqtt-hisensetv](https://github.com/Krazy998/mqtt-hisensetv)
+
+This project is not affiliated with or endorsed by Samsung, LG, Google or
+Hisense. Their names are used only to say which TVs the app works with.
+
+## License
+
+[MIT](LICENSE) © 2026 Caleb Nkunze
