@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain dark frame while the app starts (same colour as the remote screen),
+     so opening the app goes straight to the remote with no splash. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <color android:color="#FF10141B" />
+    </item>
+</layer-list>
