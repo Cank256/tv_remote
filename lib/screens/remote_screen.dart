@@ -57,7 +57,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
     if (!mounted) return;
     if (saved != null) {
       if (remote.status == RemoteStatus.idle) {
-        remote.connectSaved(saved);
+        remote.connectOrWake(saved); // switches the TV on if it's asleep
       }
     } else {
       _openConnection();
@@ -87,9 +87,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
       if (status == RemoteStatus.connected && !remote.appsFromTv && !remote.loadingApps) {
         remote.requestApps(); // app shortcuts need the TV's app list
       }
-      if (status == RemoteStatus.error ||
-          status == RemoteStatus.tvOff ||
-          status == RemoteStatus.waitingForCode) {
+      if (status == RemoteStatus.error || status == RemoteStatus.waitingForCode) {
         _openConnection();
       }
     }
@@ -102,6 +100,17 @@ class _RemoteScreenState extends State<RemoteScreen> {
     _keyboardOpen = true;
     await KeyboardSheet.show(context, remote);
     _keyboardOpen = false;
+  }
+
+  /// Power: switches the TV off when connected; when the TV is off or not
+  /// connected, switches it on and connects.
+  Future<void> _power() async {
+    if (remote.isConnected) return remote.sendKey(TvKey.power);
+    if (_busy) return;
+    final saved = await Storage.load();
+    if (!mounted) return;
+    if (saved == null) return _openConnection();
+    remote.connectOrWake(saved);
   }
 
   VoidCallback? _key(String k) => remote.isConnected ? () => remote.sendKey(k) : null;
@@ -237,7 +246,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
       RemoteStatus.connected => 'Connected',
       RemoteStatus.idle => remote.tvName.isEmpty ? 'Tap to connect' : 'Not connected · tap to connect',
       RemoteStatus.error => 'Connection failed · tap for options',
-      RemoteStatus.tvOff => 'TV is off · tap to turn on',
+      RemoteStatus.tvOff => 'TV is off · press Power to turn on',
       _ => remote.message,
     };
     return Align(
@@ -308,7 +317,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
               RoundKey(
                 size: keySize,
                 tooltip: 'Power',
-                onPressed: _key(TvKey.power),
+                onPressed: _power,
                 child: const Icon(Icons.power_settings_new_rounded,
                     color: RemoteColors.power, size: 28),
               ),

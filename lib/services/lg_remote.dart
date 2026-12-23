@@ -125,7 +125,7 @@ class LgRemote extends BrandRemote {
       logLine('Port $p: $result');
     }
     fail('Could not reach the LG TV at $ip. Check it is on and on the same Wi-Fi. '
-        'If it is off, tap Turn on TV.');
+        'If it is off, tap Reconnect to switch it on.');
   }
 
   /// One connection on one port. Returns null when connected, otherwise why
@@ -302,7 +302,7 @@ class LgRemote extends BrandRemote {
     }
     if (session == _session) {
       fail('Lost the connection to the TV. It may have been switched off: '
-          'tap Turn on TV to switch it back on.');
+          'tap Reconnect to switch it back on.');
     }
   }
 

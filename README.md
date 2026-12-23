@@ -26,8 +26,8 @@ one.
 
 The features below work on every brand, with these differences: Android TV
 can't list its apps over its remote protocol, so the app shows common apps;
-Search YouTube is Samsung only; Turn on TV needs the TV's network address,
-which the app learns from Samsung and LG TVs.
+Search YouTube is Samsung only; switching the TV on needs the TV's network
+address, which the app learns from Samsung and LG TVs.
 
 - **Remote on one screen**: volume and channel pills (hold to repeat), power,
   source, mute, Back and Home, and a ring D-pad with OK. You can switch to a
@@ -40,11 +40,15 @@ which the app learns from Samsung and LG TVs.
   Menu, Guide, Info (about the app) and Tools.
 - **Keyboard**: types into the TV's own text boxes (web browser, Samsung
   search). YouTube and Netflix draw their own on-screen keyboard, which phone
-  typing can't reach.
+  typing can't reach, so **Search YouTube** opens YouTube on the TV with the
+  results for your text instead.
 - **Tools**: theme (Midnight, Black, Slate), accent colour, vibrate on tap,
   and the TV's own Tools menu.
+- **Switches the TV on by itself**: if the TV is asleep when you open the
+  app, tap Reconnect or press Power, the app wakes it over the network and
+  connects. It never switches the TV back on by itself after the TV goes off.
 - **Connection**: the TV name and status sit at the top left. Tap them for
-  the connection sheet: Reconnect, Turn on TV (Wake-on-LAN), New connection
+  the connection sheet: Reconnect, New connection
   (scans the Wi-Fi and lists the TVs found) and Reset TV connections. The
   sheet opens by itself on first setup and when a connection fails.
 - **Reconnects** for about 1.5 minutes if the TV drops the connection.
@@ -68,7 +72,13 @@ service on 8008); VIDAA listens on port 36669.
 - **Apps**: listed with `ed.installedApp.get`, or by checking known app IDs
   at `GET /api/v2/applications/{id}` when the TV doesn't answer; opened with
   `ed.apps.launch` or `POST /api/v2/applications/{id}`.
-- **Turn on TV**: Wake-on-LAN magic packet to the TV's MAC. Needs
+- **YouTube search**: closes YouTube if it's open (YouTube only reads launch
+  text on a fresh start), then opens it with an `ed.apps.launch` deep link
+  whose `metaTag` is `launch=search&q=...`. If the TV doesn't confirm, it
+  falls back to DIAL (`POST http://IP:8080/ws/apps/YouTube` with an
+  `Origin: https://www.youtube.com` header).
+- **Switching on**: Wake-on-LAN magic packet to the TV's MAC, sent when the
+  saved TV doesn't answer. Needs
   Settings → General → Network → Expert Settings → Power On with Mobile
   enabled on the TV.
 
@@ -79,7 +89,7 @@ service on 8008); VIDAA listens on port 36669.
   the client key it returns is saved.
 - Buttons go over the pointer-input socket the TV hands out; apps, text,
   volume and power off use SSAP requests.
-- Turn on TV needs Settings → General → Devices → TV Management → Turn on via
+- Switching on needs Settings → General → Devices → TV Management → Turn on via
   Wi-Fi (Mobile TV On on some models).
 
 ### Google TV / Android TV

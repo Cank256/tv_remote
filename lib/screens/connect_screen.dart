@@ -11,7 +11,8 @@ import '../services/tv_scanner.dart';
 import '../widgets/remote_controls.dart';
 
 /// Connection options in a half-height sheet that slides up over the remote:
-/// the current status, Reconnect / Turn on TV for the saved TV, New connection
+/// the current status, Reconnect for the saved TV (switches it on if it's
+/// asleep), New connection
 /// (scans the Wi-Fi and lists the TVs found) and Reset TV connections.
 /// Closes itself once connected.
 class ConnectionSheet extends StatefulWidget {
@@ -59,7 +60,6 @@ class _ConnectionSheetState extends State<ConnectionSheet> {
         RemoteStatus.waking,
       }.contains(remote.status);
 
-  bool get _canWake => _saved != null && _saved!.mac.isNotEmpty;
 
   @override
   void initState() {
@@ -128,7 +128,7 @@ class _ConnectionSheetState extends State<ConnectionSheet> {
     if (mounted) setState(() => _scanning = false);
   }
 
-  void _connectSaved(SavedTv s) => remote.connectSaved(s);
+  void _connectSaved(SavedTv s) => remote.connectOrWake(s);
 
   void _connectTv(TvDevice tv) {
     final s = _saved;
@@ -292,24 +292,14 @@ class _ConnectionSheetState extends State<ConnectionSheet> {
           },
         ),
 
-      // Saved TV, not connected: reconnect or switch it on.
-      if (_saved != null && !_busy && !connected) ...[
+      // Saved TV, not connected: reconnect (switches it on if it's asleep).
+      if (_saved != null && !_busy && !connected)
         _wideButton(
           icon: Icons.tv_rounded,
           label: 'Reconnect to ${_saved!.name}',
           primary: true,
           onPressed: () => _connectSaved(_saved!),
         ),
-        if (_canWake) ...[
-          const SizedBox(height: 10),
-          _wideButton(
-            icon: Icons.power_settings_new_rounded,
-            label: 'Turn on TV',
-            color: remote.status == RemoteStatus.tvOff ? Colors.green.shade700 : null,
-            onPressed: () => remote.powerOn(_saved!),
-          ),
-        ],
-      ],
 
       const SizedBox(height: 10),
       _wideButton(

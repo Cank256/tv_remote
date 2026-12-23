@@ -111,6 +111,25 @@ abstract class BrandRemote extends ChangeNotifier {
   static const wakeTimeout = Duration(seconds: 45);
   int _wakeSession = 0;
 
+  /// Connect to a saved TV, switching it on first if it's asleep: when the
+  /// TV doesn't answer and its MAC is known, send Wake-on-LAN, wait for it to
+  /// come up, then connect. Without a MAC this is a plain connect.
+  Future<void> connectOrWake(SavedTv tv) async {
+    if (!WakeOnLan.isValidMac(tv.mac)) return connectSaved(tv);
+    final session = ++_wakeSession;
+    tvName = tv.name;
+    setStatus(RemoteStatus.connecting, 'Connecting to ${tv.name}…');
+    final awake = await isReachable(tv.ip);
+    // Cancelled (Cancel tapped or another TV picked) while checking?
+    if (session != _wakeSession || status != RemoteStatus.connecting) return;
+    if (awake) {
+      await connectSaved(tv);
+    } else {
+      logLine('${tv.name} is not answering; switching it on');
+      await powerOn(tv);
+    }
+  }
+
   /// Switch the TV on with Wake-on-LAN, wait until it answers, then connect.
   /// Keeps re-sending the packet, since a sleeping Wi-Fi radio can miss one.
   Future<void> powerOn(SavedTv tv) async {

@@ -62,6 +62,9 @@ class TvRemote extends ChangeNotifier {
   Future<void> connectSaved(SavedTv tv) => _use(tv.brand).connectSaved(tv);
   Future<void> connectDevice(TvDevice tv) => _use(tv.brand).connectDevice(tv);
   Future<void> powerOn(SavedTv tv) => _use(tv.brand).powerOn(tv);
+
+  /// Connect to a saved TV, switching it on first if it's asleep.
+  Future<void> connectOrWake(SavedTv tv) => _use(tv.brand).connectOrWake(tv);
   void submitPairingCode(String code) => _active.submitPairingCode(code);
   void sendKey(String key) => _active.sendKey(key);
   void requestApps() => _active.requestApps();

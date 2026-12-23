@@ -113,9 +113,10 @@ class AboutScreen extends StatelessWidget {
                 'Type into TV text boxes from your phone, and search YouTube directly.'),
             feature(Icons.dialpad_rounded, 'Numbers and colour keys',
                 'Change channels by number and use the red, green, yellow and blue keys.'),
-            feature(Icons.power_settings_new_rounded, 'Turn on TV',
-                'Wakes the TV over the network (needs "Power On with Mobile" enabled '
-                'on the TV).'),
+            feature(Icons.power_settings_new_rounded, 'Switches the TV on',
+                'If the TV is asleep when you open the app, tap Reconnect or press '
+                'Power, the app wakes it over the network and connects (Samsung: '
+                'needs "Power On with Mobile" on the TV).'),
           ]),
           section('Connected TV', [
             row('Name', remote.tvName.isEmpty ? '—' : remote.tvName),

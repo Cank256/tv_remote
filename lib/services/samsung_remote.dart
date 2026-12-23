@@ -103,7 +103,7 @@ class SamsungRemote extends BrandRemote {
           'from Device List. If that does not help, unplug the TV for a minute.');
     } else {
       fail(WakeOnLan.isValidMac(_mac)
-          ? 'Could not reach the TV at $ip. If it is off, tap Turn on TV.'
+          ? 'Could not reach the TV at $ip. Check it is plugged in and on the same Wi-Fi.'
           : 'Could not reach the TV at $ip. Check it is on and on the same Wi-Fi.');
     }
   }
@@ -253,7 +253,7 @@ class SamsungRemote extends BrandRemote {
     if (session == _session) {
       // Usually the TV was switched off another way (its own remote, timer).
       fail('Lost the connection to the TV. It may have been switched off: '
-          'tap Turn on TV to switch it back on.');
+          'tap Reconnect to switch it back on.');
     }
   }
 
@@ -467,30 +467,117 @@ class SamsungRemote extends BrandRemote {
       'Network → Expert Settings → Power On with Mobile, then try again. '
       'A TV on Wi-Fi only listens for the wake signal with that setting on.';
 
-  /// Open YouTube on the TV with a search for [query]. YouTube draws its own
-  /// on-screen keyboard, which phone typing can't reach, so this goes through
-  /// the TV's DIAL service (the one casting uses) on port 8080 instead.
+  /// Open YouTube on the TV with [query] already searched. YouTube draws its
+  /// own on-screen keyboard, which phone typing can't reach, so the search
+  /// goes in the launch request instead ("launch=search" plus the query).
+  ///
+  /// YouTube only reads the launch text when it starts fresh, so it is closed
+  /// first. The launch goes over the paired remote connection (a deep link);
+  /// if that isn't confirmed, over DIAL (the casting service on port 8080),
+  /// which wants an Origin header.
   @override
   Future<bool> searchYouTube(String query) async {
     final q = query.trim();
     if (q.isEmpty || _ip.isEmpty) return false;
+    // launch=search opens YouTube's search screen. The query's name differs
+    // between YouTube versions, so it is sent under each name in use; the
+    // app ignores the ones it doesn't know.
+    final e = Uri.encodeQueryComponent(q);
+    final params = 'launch=search&q=$e&search_query=$e&query=$e&vq=$e';
+    final appId = apps
+            .where((a) => a.name.toLowerCase() == 'youtube')
+            .map((a) => a.id)
+            .firstOrNull ??
+        '111299001912';
+    logLine('YouTube search (${q.length} chars)');
+
+    await _closeYouTube(appId);
+
+    if (isConnected) {
+      final reply = _launchReply = Completer<dynamic>();
+      final sent = _send({
+        'method': 'ms.channel.emit',
+        'params': {
+          'event': 'ed.apps.launch',
+          'to': 'host',
+          'data': {'appId': appId, 'action_type': 'DEEP_LINK', 'metaTag': params},
+        },
+      }, 'YouTube deep link');
+      if (sent) {
+        final result =
+            await reply.future.timeout(const Duration(seconds: 3), onTimeout: () => null);
+        if ('$result' == '200') {
+          logLine('TV opened YouTube with the search');
+          return true;
+        }
+        logLine('Deep link not confirmed (${result ?? 'no answer'}); trying DIAL');
+      }
+    }
+    return _dialYouTube('POST', params);
+  }
+
+  /// Close YouTube if it's running, so the next launch starts it fresh.
+  Future<void> _closeYouTube(String appId) async {
+    final state = await _dialState();
+    if (state == 'stopped') return; // already closed; hidden still counts as open
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 3);
     try {
       final req = await client
-          .postUrl(Uri.parse('http://$_ip:8080/ws/apps/YouTube'))
+          .deleteUrl(Uri.parse('http://$_ip:8001/api/v2/applications/$appId'))
           .timeout(const Duration(seconds: 3));
-      req.headers.contentType = ContentType('text', 'plain', charset: 'utf-8');
-      req.write('search_query=${Uri.encodeQueryComponent(q)}');
-      final res = await req.close().timeout(const Duration(seconds: 5));
-      logLine('YouTube search (${q.length} chars): HTTP ${res.statusCode}');
+      final res = await req.close().timeout(const Duration(seconds: 4));
+      await res.drain<void>();
+      logLine('Closed YouTube: HTTP ${res.statusCode}');
+      if (res.statusCode != 200) await _dialYouTube('DELETE', '', path: '/run');
+    } catch (e) {
+      logLine('Could not close YouTube: ${e.runtimeType}');
+    } finally {
+      client.close(force: true);
+    }
+    await Future.delayed(const Duration(milliseconds: 1500)); // let it shut down
+  }
+
+  /// YouTube's DIAL state: "running", "stopped", "hidden", or null if unknown.
+  Future<String?> _dialState() async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 3);
+    try {
+      final req = await client
+          .getUrl(Uri.parse('http://$_ip:8080/ws/apps/YouTube'))
+          .timeout(const Duration(seconds: 3));
+      req.headers.set('Origin', 'https://www.youtube.com');
+      final res = await req.close().timeout(const Duration(seconds: 4));
+      final body = await res.transform(utf8.decoder).join();
+      return RegExp(r'<state>([^<]+)</state>').firstMatch(body)?.group(1);
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<bool> _dialYouTube(String method, String body, {String path = ''}) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 3);
+    try {
+      final req = await client
+          .openUrl(method, Uri.parse('http://$_ip:8080/ws/apps/YouTube$path'))
+          .timeout(const Duration(seconds: 3));
+      req.headers.set('Origin', 'https://www.youtube.com');
+      if (body.isNotEmpty) {
+        req.headers.contentType = ContentType('text', 'plain', charset: 'utf-8');
+        req.write(body);
+      }
+      final res = await req.close().timeout(const Duration(seconds: 8));
+      await res.drain<void>();
+      logLine('YouTube DIAL $method: HTTP ${res.statusCode}');
       return res.statusCode >= 200 && res.statusCode < 300;
     } catch (e) {
-      logLine('YouTube search failed: ${e.runtimeType}');
+      logLine('YouTube DIAL $method failed: ${e.runtimeType}');
       return false;
     } finally {
       client.close(force: true);
     }
   }
+
 
   /// Tell the TV we're done typing (closes its on-screen keyboard).
   @override
