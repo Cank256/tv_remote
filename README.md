@@ -47,7 +47,12 @@ address, which the app learns from Samsung and LG TVs.
   typing can't reach, so **Search YouTube** opens YouTube on the TV with the
   results for your text instead.
 - **Tools**: theme (Midnight, Black, Slate), accent colour, vibrate on tap,
-  and the TV's own Tools menu.
+  the TV's own Tools menu, and Share this app.
+- **Share this app** (Tools, or the Info screen): on Android it sends the
+  installed app itself as an APK through the share sheet (Nearby Share,
+  Bluetooth, WhatsApp, email), so the other person can install it without a
+  store; they may need to allow installing apps from that source. On iOS it
+  shares the project link.
 - **Switches the TV on by itself**: if the TV is asleep when you open the
   app, tap Reconnect or press Power, the app wakes it over the network and
   connects. It never switches the TV back on by itself after the TV goes off.
@@ -136,6 +141,7 @@ lib/
 │   ├── vidaa_remote.dart     # Hisense VIDAA: MQTT
 │   ├── tv_scanner.dart       # finds TVs of every brand
 │   ├── wake_on_lan.dart      # magic packet
+│   ├── app_share.dart        # Share this app (APK on Android, link on iOS)
 │   ├── storage.dart          # saved TV and VIDAA certificate in shared_preferences (not encrypted)
 │   └── app_settings.dart     # theme, accent, vibration
 ├── screens/

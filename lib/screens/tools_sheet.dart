@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../services/app_settings.dart';
+import '../services/app_share.dart';
 import '../widgets/remote_controls.dart';
 
-/// A few handy settings: colour theme, accent colour, vibration on tap, and
-/// a shortcut to the TV's own Tools menu.
+/// A few handy settings: colour theme, accent colour, vibration on tap, a
+/// shortcut to the TV's own Tools menu, and sharing the app.
 class ToolsSheet extends StatelessWidget {
   /// Opens the TV's Tools menu (sends KEY_TOOLS); null when not connected.
   final VoidCallback? onTvTools;
@@ -71,6 +72,15 @@ class ToolsSheet extends StatelessWidget {
                         Navigator.pop(context);
                         onTvTools!();
                       },
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.share_rounded, color: RemoteColors.icon),
+                title: const Text('Share this app'),
+                subtitle: const Text('Send TV Remote to someone else\'s phone',
+                    style: TextStyle(color: _muted)),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => shareApp(context),
               ),
             ],
           ),
@@ -144,5 +154,19 @@ class ToolsSheet extends StatelessWidget {
         child: selected ? const Icon(Icons.check_rounded, color: Colors.white, size: 22) : null,
       ),
     );
+  }
+}
+
+/// Opens the share sheet with the app, and explains if it fell back to a link.
+Future<void> shareApp(BuildContext context) async {
+  Haptics.lightImpact();
+  final messenger = ScaffoldMessenger.of(context);
+  final box = context.findRenderObject() as RenderBox?;
+  final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+  final note = await AppShare.share(origin: origin);
+  if (note != null) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(note)));
   }
 }

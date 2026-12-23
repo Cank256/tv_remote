@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/tv_remote.dart';
 import '../widgets/remote_controls.dart';
+import '../services/app_share.dart';
+import 'tools_sheet.dart' show shareApp;
 
 /// What the app is, what it can do, and which TV it is talking to.
 class AboutScreen extends StatelessWidget {
@@ -9,7 +11,7 @@ class AboutScreen extends StatelessWidget {
 
   const AboutScreen({super.key, required this.remote});
 
-  static const version = '0.1.0';
+  static const version = AppShare.version;
 
   @override
   Widget build(BuildContext context) {
@@ -132,6 +134,24 @@ class AboutScreen extends StatelessWidget {
               style: TextStyle(color: muted, fontSize: 13, height: 1.4),
             ),
           ]),
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Builder(
+                builder: (context) => FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: RemoteColors.accent,
+                    foregroundColor: Colors.white,
+                    shape: const StadiumBorder(),
+                    minimumSize: const Size(0, 48),
+                  ),
+                  onPressed: () => shareApp(context),
+                  icon: const Icon(Icons.share_rounded),
+                  label: const Text('Share this app'),
+                ),
+              ),
+            ),
+          ),
           section('Open source', [
             const Text(
               'Free and open source under the MIT License. Source code, bug reports '
