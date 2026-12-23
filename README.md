@@ -1,10 +1,23 @@
 # TV Remote
 
-A remote control for Samsung Smart TVs (Tizen, 2016+), for Android and iOS,
-built with Flutter. The phone talks straight to the TV over your home Wi-Fi:
-no account, no cloud, no extra hardware.
+A remote control for Smart TVs, for Android and iOS, built with Flutter. The
+phone talks straight to the TV over your home Wi-Fi: no account, no cloud, no
+extra hardware.
+
+## Supported TVs
+
+| TV | Status |
+| --- | --- |
+| Samsung Smart TVs (Tizen, 2016 and later) | Supported |
+| Google TV and Android TV | Planned |
+| LG Smart TVs (webOS) | Planned |
+| Hisense and other VIDAA TVs | Planned |
+
+The phone and the TV must be on the same Wi-Fi network.
 
 ## Features
+
+The features below are for Samsung TVs, the brand supported today.
 
 - **Remote on one screen**: volume and channel pills (hold to repeat), power,
   source, mute, Back and Home, and a ring D-pad with OK. You can switch to a
